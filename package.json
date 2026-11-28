@@ -1,1 +1,15 @@
-{"name":"quiet-meridian","version":"1.0.0","private":true,"scripts":{"test":"node --test tests/engine.test.cjs","check":"node --check engine.js && node --check game.js && node --check tests/browser.js","start":"python3 server.py"}}
+{
+  "name": "quiet-meridian",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/engine.test.cjs",
+    "check": "node --check engine.js && node --check game.js && node --check tests/browser.js",
+    "start": "python3 server.py",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

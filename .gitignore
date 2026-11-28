@@ -113,3 +113,6 @@ tmbootpicker.efi
 __pycache__/
 artifacts/
 *.log
+
+# TypeScript toolchain
+node_modules/
