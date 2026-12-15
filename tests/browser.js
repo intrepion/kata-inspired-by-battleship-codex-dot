@@ -27,6 +27,49 @@ document.getElementById('run').onclick=async()=>{
  cell('enemy',2).dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}));
  reset();await wait(800);check($('phase').textContent.includes('DEPLOYMENT'),'Restart survives old callback');check(!d.querySelector('#own-board .hit,#own-board .miss'),'No stale computer shot');
  });
+ await test('Keyboard boundaries, edge preview and focus across deployment and battle',async()=>{
+ reset();
+ const key=(side,n,value,repeat=false)=>{
+  const event=new w.KeyboardEvent('keydown',{key:value,repeat,bubbles:true,cancelable:true});
+  cell(side,n).dispatchEvent(event);return event;
+ };
+ cell('own',99).focus();
+ check(cell('own',99).classList.contains('invalid'),'An out-of-bounds preview flags its starting square');
+ cell('own',99).dispatchEvent(new w.PointerEvent('pointerleave'));check(!cell('own',99).classList.contains('invalid'),'Leaving a preview removes the marker');
+ cell('own',91).dispatchEvent(new w.PointerEvent('pointerleave'));check(!d.querySelector('#own-board .invalid'),'An unrelated leave does not create a preview');
+ key('own',99,'ArrowDown');check(d.activeElement===cell('own',99),'Arrow down clamps to the last row');
+ key('own',99,'Home');check(d.activeElement===cell('own',90),'Home moves to the first square in the current row');
+ key('own',90,'ArrowLeft');check(d.activeElement===cell('own',90),'Arrow left clamps to the first column');
+ key('own',90,'ArrowUp');check(d.activeElement===cell('own',80),'Arrow up moves one row');
+ key('own',80,'End');check(d.activeElement===cell('own',89),'End moves to the last square in the row');
+ click('rotate');click('rotate');check($('orientation').textContent==='Horizontal','A second rotation restores the original orientation');
+ click('shuffle');click('start');cell('own',0).focus();
+ check(!d.querySelector('#own-board .preview'),'Battle focus cannot show a placement preview');
+ cell("own",0).dispatchEvent(new w.PointerEvent("pointerenter"));
+ cell("enemy",0).dispatchEvent(new w.PointerEvent("pointerenter"));
+ check(!d.querySelector("#own-board .preview,#enemy-board .preview"),"Battle hover does not preview either fleet");
+ const log=$('log').textContent;
+ cell('own',0).click();check($('log').textContent===log,'Own-chart clicks cannot fire during battle');
+ check(key('enemy',0,' ',true).defaultPrevented,'Repeated space cannot fire');
+ check(!key('enemy',0,'r').defaultPrevented,'R does not rotate during battle');
+ });
+ await test('A rival callback delivered after a confirmed restart cannot touch the new chart',async()=>{
+ reset();click('shuffle');click('start');
+ const setTimer=w.setTimeout;let deliver;
+ w.setTimeout=(fn,ms,...args)=>{
+  if(ms===650){deliver=()=>fn(...args);return setTimer.call(w,()=>{},ms);}
+  return setTimer.call(w,fn,ms,...args);
+ };
+ try{
+  cell('enemy',0).click();check(typeof deliver==='function','A shot schedules the rival response');
+  reset();click('shuffle');click('start');
+  const before=$('log').textContent;
+  deliver();
+  check($('phase').textContent.includes('YOUR TURN'),'A stale response cannot alter the active turn');
+  check($('log').textContent===before,'A stale response cannot add a log entry');
+  check(!d.querySelector('#own-board .hit,#own-board .miss,#own-board .sunk'),'A stale response cannot fire on the new fleet');
+ }finally{w.setTimeout=setTimer;reset();}
+ });
  // Speed only the iframe's ordinary UI delay. The rules and AI remain unchanged.
  const nativeTimeout=w.setTimeout.bind(w);w.setTimeout=(fn,ms,...args)=>nativeTimeout(fn,ms===650?1:ms,...args);
  const prepare=seed=>{reset();w.Math.random=E.seeded(seed);const oracle=E.seeded(seed);E.randomFleet(oracle);const rival=E.randomFleet(oracle);click('shuffle');click('start');return rival;};
