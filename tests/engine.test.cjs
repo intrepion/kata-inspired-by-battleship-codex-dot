@@ -40,3 +40,34 @@ test('AI hunts adjacent hits, follows alignment, never wraps rows or reads a boa
 test('fleet generation completes even with a constant random source',()=>{
  for(const value of [0,.5,.999999]){const b=E.randomFleet(()=>value);assert.equal(b.ships.length,5);assert.equal(new Set(b.ships.flatMap(s=>s.cells)).size,17);}
 });
+
+test('rejects unknown ships and invalid starting squares without changing the fleet',()=>{
+ const b=E.board();
+ for(const [ship,square] of [[-1,0],[E.FLEET.length,0],[0,100],[0,1.5]]){
+  assert.deepEqual(E.cells(ship,square,false),[]);
+  assert.equal(E.place(b,ship,square,false),false);
+ }
+ assert.deepEqual(b,E.board());
+});
+
+test('rejects a non-finite random pick instead of silently corrupting a fleet',()=>{
+ assert.throws(()=>E.randomFleet(()=>NaN),/random source must return a finite number/i);
+ const m=E.match();
+ m.player=E.randomFleet(E.seeded(6));
+ const prior=structuredClone(m);
+ assert.throws(()=>E.start(m,()=>NaN),/random source must return a finite number/i);
+ assert.deepEqual(m,prior);
+});
+
+test('an invalid or repeated shot on the correct turn does not pass control',()=>{
+ const m=E.match();
+ m.player=E.randomFleet(E.seeded(12));
+ assert.equal(E.start(m,E.seeded(23)),true);
+ assert.ok(E.shoot(m,'player',0));
+ assert.ok(E.shoot(m,'computer',0));
+ const prior=structuredClone(m);
+ assert.equal(E.shoot(m,'player',0),null);
+ assert.equal(E.shoot(m,'player',100),null);
+ assert.deepEqual(m,prior);
+ assert.ok(E.shoot(m,'player',1));
+});
